@@ -125,13 +125,15 @@ export const useGetBoletosQueryOptions = (empresaId: number, {
 
 //Lista de boletos
 export default function ListarPagamentos({
+  txtVinc,
   limitView,
   exclude,
-  //onSelectBoleto
+  onSelectBoleto
 }: {
+  txtVinc: string
   limitView: number
   exclude: string
-  //onSelectBoleto: ((pagamento: Boleto) => void) | undefined
+  onSelectBoleto: ((pagamento: Boleto) => void) | undefined
 }) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
@@ -140,7 +142,7 @@ export default function ListarPagamentos({
   const isTablet = useMediaQuery({ query: '(min-width: 746px)' })
   const isMobile = useMediaQuery({ query: '(max-width: 420px)' })
   //const isRetina = useMediaQuery({ query: '(min-resolution: 2dppx)' })
-  const [showcard, setShowCard] = useState((isMobile ? false : true));
+  const [showcard, setShowCard] = useState((txtVinc != '' ? false : true) || (isMobile ? false : true));
   const [selBoleto, setSelBoleto] = useState<Boleto>();
   const [selConta, setSelConta] = useState<ContaCorrente>();
 
@@ -306,7 +308,10 @@ export default function ListarPagamentos({
   //always that we go to out of the total pages, we will go to the first page
 
   useEffect(() => {
-    glb_params.updTitle_form('Previsão de Cobranças');
+    if (!onSelectBoleto) {
+      glb_params.updTitle_form('Previsão de Cobranças');
+    }
+
     if (totalPages && page > totalPages) {
       navigate({
         search: `?page=1&limit=${limit}&search=${search}&status=${(status !== null ? status : '')}&tipo=${(tipo !== null ? tipo : '')}`
@@ -1033,16 +1038,17 @@ export default function ListarPagamentos({
           <h1 className="text-2xl font-bold">Cobranças</h1>
         )}
         <div className='flex justify-end'>
-          {
-            showcard ?
+          {(txtVinc === '' ?
+            (showcard ?
               (<List onClick={() => { setShowCard(!showcard) }} color='#034869' className='hover:cursor-pointer hover:bg-gray-300' />) :
               (<IdCard onClick={() => { setShowCard(!showcard) }} color='#034869' className='hover:cursor-pointer hover:bg-gray-300' />)
+            ) : (<></>))
           }
         </div>
-        {(isAdmin ||
+        {((isAdmin ||
           user?.permissions.includes("ALL") ||
           user?.permissions.includes("CREATE_PAGAMENTO")
-        ) && (
+        ) && (txtVinc === '')) && (
             <Button size={"sm"}
               onClick={() => { handlerNewBoleto(); }}
               className="hover:bg-[#a9d9ef] hover:cursor-pointer bg-[#034869] hover:text-[#034869] text-white"
@@ -1291,7 +1297,7 @@ export default function ListarPagamentos({
       </div>
 
       <div className=
-        {(isPortrait || isTablet || isBigScreen)
+        {((isPortrait || isTablet || isBigScreen) && txtVinc === '')
           ? "grid grid-cols-2 gap-4 sm:flex-row sm:items-center sm:justify-between border-b"
           : "grid grid-cols-1 gap-4 sm:flex-row sm:items-center sm:justify-between border-b"}
       >
@@ -1305,65 +1311,76 @@ export default function ListarPagamentos({
           />
         </div>
         <div className=
-          {(isPortrait || isTablet || isBigScreen)
+          {((isPortrait || isTablet || isBigScreen) && txtVinc === '')
             ? "grid grid-cols-3 gap-4 mb-2"
             : "grid grid-cols-1 gap-4 mb-2"}>
           <h1 className='flex items-center'>Período</h1>
-          <div className="flex justify-between gap-2">
-            <Label className="text-base flex items-center">
-              De</Label>
-            <Input
-              type='date'
-              className="mt-2"
-              placeholder="Data de vencimento"
-              value={dataInicial}
-              onChange={(e) => setdataInicial(e.target.value)}
-            />
-          </div>
-          <div className="flex justify-between gap-2">
-            <Label className="text-base flex items-center">
-              Até
-            </Label>
-            <Input
-              type='date'
-              className="mt-2"
-              placeholder="Data de vencimento"
-              value={dataFinal}
-              onChange={(e) => setdataFinal(e.target.value)}
-            />
+          <div className=
+            {((isPortrait || isTablet || isBigScreen) && txtVinc === '')
+              ? "grid grid-cols-3 gap-4 mb-2"
+              : "grid grid-cols-2 gap-4 mb-2"}>
+            <div className="flex justify-between gap-2">
+              <Label className="text-base flex items-center">
+                De</Label>
+              <Input
+                type='date'
+                className="mt-2"
+                placeholder="Data de vencimento"
+                value={dataInicial}
+                onChange={(e) => setdataInicial(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-between gap-2">
+              <Label className="text-base flex items-center">
+                Até
+              </Label>
+              <Input
+                type='date'
+                className="mt-2"
+                placeholder="Data de vencimento"
+                value={dataFinal}
+                onChange={(e) => setdataFinal(e.target.value)}
+              />
+            </div>
           </div>
         </div>
-        <div className="flex gap-2">
-          <Select onValueChange={(value) => { handlerChangeStatus(value) }}>
-            <SelectTrigger className="h-4 w-[160px]">
-              <SelectValue placeholder="Situação" />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_BOLETO_OPTIONS.map((value) => (
-                <SelectItem key={value.label} value={value.value}
-                  style={{ color: "#034869" }}
-                >
-                  {value.value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex gap-2">
-          <Select onValueChange={(value) => { handlerChangeTipo(value) }}>
-            <SelectTrigger className="h-4 w-[160px]">
-              <SelectValue placeholder="Tipo de boleto" />
-            </SelectTrigger>
-            <SelectContent>
-              {TIPO_BOLETO_OPTIONS.map((value) => (
-                <SelectItem key={value.label} value={value.value}
-                  style={{ color: "#034869" }}
-                >
-                  {value.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+        <div className=
+          {((isPortrait || isTablet || isBigScreen) && txtVinc === '')
+            ? "grid grid-cols-3 gap-4 mb-2"
+            : "grid grid-cols-2 gap-4 mb-2"}>
+          <div className="flex gap-2">
+            <Select onValueChange={(value) => { handlerChangeStatus(value) }}>
+              <SelectTrigger className="h-4 w-[160px]">
+                <SelectValue placeholder="Situação" />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_BOLETO_OPTIONS.map((value) => (
+                  <SelectItem key={value.label} value={value.value}
+                    style={{ color: "#034869" }}
+                  >
+                    {value.value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex gap-2">
+            <Select onValueChange={(value) => { handlerChangeTipo(value) }}>
+              <SelectTrigger className="h-4 w-[160px]">
+                <SelectValue placeholder="Tipo de boleto" />
+              </SelectTrigger>
+              <SelectContent>
+                {TIPO_BOLETO_OPTIONS.map((value) => (
+                  <SelectItem key={value.label} value={value.value}
+                    style={{ color: "#034869" }}
+                  >
+                    {value.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -1595,11 +1612,27 @@ export default function ListarPagamentos({
                           'grid-cols-2': boleto.status === BoletoStatus.ATRASADO || boleto.status === BoletoStatus.PAGO,
                         })}
                       >
-                        {(isAdmin ||
+                        {(txtVinc !== '' && onSelectBoleto) && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              onSelectBoleto(boleto);
+                            }}
+                            style={{
+                              fontSize: (isBigScreen ? '1.2rem' : isPortrait ? '1rem' : isTablet ? '0.8rem' : isMobile ? '0.8rem' : '0.3rem'),
+                              textWrap: 'inherit'
+                            }}
+                            className='hover:cursor-pointer hover:bg-gray-200'
+                          >
+                            {txtVinc}
+                          </Button>
+                        )}
+                        {((isAdmin ||
                           user?.permissions.includes("ALL") ||
                           user?.permissions.includes("UPDATE_PAGAMENTO")
 
-                        ) && (
+                        ) && (txtVinc === '')) && (
 
                             <Button variant="secondary"
                               className='hover:bg-[#daeffa] hover:cursor-pointer bg-[#a7d9f2]'
@@ -1608,10 +1641,10 @@ export default function ListarPagamentos({
                               Detalhes
                             </Button>
                           )}
-                        {((isAdmin ||
+                        {(((isAdmin ||
                           user?.permissions.includes("ALL") ||
                           user?.permissions.includes("DELETE_PAGAMENTO")
-                        ) && (boleto.status === BoletoStatus.PENDENTE)) && (
+                        ) && (boleto.status === BoletoStatus.PENDENTE)) && (txtVinc === '')) && (
                             <>
                               <Button variant="destructive"
                                 onClick={() => handleExcluirBoleto(boleto.id)}
@@ -1629,7 +1662,7 @@ export default function ListarPagamentos({
                               </Button>
                             </>
                           )}
-                        {(boleto.documentos && boleto.documentos.length > 0) && (
+                        {((boleto.documentos && boleto.documentos.length > 0) && (txtVinc === '')) && (
                           <Button variant="secondary"
                             className='hover:bg-[#daeffa] hover:cursor-pointer bg-[#a7d9f2]'
                             onClick={() => handleClickVerComprovante(boleto)}
@@ -1638,7 +1671,7 @@ export default function ListarPagamentos({
                             Comprovante
                           </Button>
                         )}
-                        {(boleto.status === BoletoStatus.PENDENTE || boleto.status === BoletoStatus.CONFIRMADO) && (
+                        {((boleto.status === BoletoStatus.PENDENTE || boleto.status === BoletoStatus.CONFIRMADO) && (txtVinc === '')) && (
                           <Button variant="secondary"
                             className='hover:bg-[#daeffa] hover:cursor-pointer bg-[#a7d9f2]'
                             onClick={() => handlerEnviaEmail(boleto)}

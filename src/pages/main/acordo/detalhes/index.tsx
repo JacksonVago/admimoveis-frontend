@@ -41,7 +41,14 @@ import { Input } from '@/components/ui/input'
 import { Empresa } from '@/interfaces/empresa'
 import { BoletoBancario } from '@/interfaces/boletobancario'
 import ListarBoletosBancarios from '../../boletosbancarios'
+import ListarPagamentos from '../../pagamentos'
+import { Boleto } from '@/interfaces/boleto'
 
+interface acordoIdBoletoId {
+  acordoId: number,
+  boletoId: number
+
+}
 // Types
 export const getAcordo = async (acordoId: number) => {
   return await api.get<Acordo>('acordos/findbyid/' + acordoId);
@@ -107,7 +114,7 @@ export default function DetalhesAcordo() {
   const isBigScreen = useMediaQuery({ query: '(min-width: 1824px)' })
   const isPortrait = useMediaQuery({ query: '(min-width: 1224px)' })
   const isTablet = useMediaQuery({ query: '(min-width: 746px)' })
-  const isMobile = useMediaQuery({ query: '(min-width: 400px)' })
+  const isMobile = useMediaQuery({ query: '(max-width: 480px)' })
 
   //Globals
   const glb_params = useGlobalParams();
@@ -128,6 +135,7 @@ export default function DetalhesAcordo() {
   const [titulo, setTitulo] = React.useState("Criar novo lançamento")
 
   const [isLanctoDialogOpen, setIsLanctoDialogOpen] = useState(false)
+  const [isBoletoDialogOpen, setIsBoletoDialogOpen] = useState(false)
   const [isExcDialogOpen, setIsExcDialogOpen] = useState(false)
   const [selBoleto, setSelBoleto] = useState<boolean>(false);
 
@@ -295,7 +303,8 @@ export default function DetalhesAcordo() {
   //boleto do lancamento
   const boletoLancamento = useFieldArray({
     control: lancamentoMethods.control,
-    name: 'boleto'
+    name: 'boleto',
+    keyName: 'fieldId'
   });
 
   const handleDeleteAcordo = () => {
@@ -385,6 +394,9 @@ export default function DetalhesAcordo() {
 
     if (data?.imovelId) {
       form.append('imovelId', data.imovelId.toString());
+    }
+    if (data?.status) {
+      form.append('status', data.status);
     }
     form.append('pessoaId', data.pessoaId.toString());
     form.append('empresaId', glb_params.id_empresa ? glb_params.id_empresa : "0");
@@ -527,6 +539,13 @@ export default function DetalhesAcordo() {
     setIsLanctoDialogOpen(true);
   }
 
+  const handlerNewBoletos = () => {
+    //lancamentoMethods.reset();
+    //lancamentoMethods.setValue("acordoId", id);
+    setTitulo("Adiocionar boletos");
+    setIsBoletoDialogOpen(true);
+  }
+
   const handleEditLancamento = (lancamento: LancamentoAcordo) => {
     console.log(lancamento);
     if (acordo?.status !== BoletoStatus.PENDENTE) {
@@ -596,7 +615,7 @@ export default function DetalhesAcordo() {
         handlerSomaLancamentos();
       });
     }
-  })
+  });
 
   const handleDeleteLancamento = (idLancamento: number) => {
     let lancamentos = acordoMethods.getValues('lancamentostoDeleteIds');
@@ -628,14 +647,46 @@ export default function DetalhesAcordo() {
     }
   });
 
+  const desvincularBoleto = useMutation({
+    mutationFn: async ({ acordoId, boletoId }: acordoIdBoletoId) => {
+      return await api.put(`/acordo/lancamentos/desvincular-boleto/${acordoId}/${boletoId}`)
+    },
+    onSuccess: () => {
+      ['acordo', id].forEach((key) => {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      })
+
+      toast({
+        title: 'Boleto excluído com sucesso',
+        description: `Boleto excluído com sucesso`
+      })
+    }
+  });
+
+  const vincularBoleto = useMutation({
+    mutationFn: async ({ acordoId, boletoId }: acordoIdBoletoId) => {
+      return await api.put(`/acordo/lancamentos/vincular-boleto/${acordoId}/${boletoId}`)
+    },
+    onSuccess: () => {
+      ['acordo', id].forEach((key) => {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      })
+    }
+  });
+
   const handlerSelBoleto = () => {
 
     glb_params.updOrigin_url("acordos");
-    if (boletoLancamento.fields.length > 0) {
+    /*if (boletoLancamento.fields.length > 0) {
       boletoLancamento.remove(0);
-    }
+    }*/
     setSelBoleto(true);
   }
+
+  const handleDesvincularBoleto = (acordoId: number, boletoId: number) => {
+    desvincularBoleto.mutate({ acordoId: acordoId, boletoId: boletoId });
+  }
+
 
   const handlerCalculaJurosMulta = (valor: number, vencimento: Date, tipo: string) => {
     let result: number = 0;
@@ -659,93 +710,37 @@ export default function DetalhesAcordo() {
     }
     return parseFloat(result.toFixed(2));
   }
-  //Retorno ao o boleto
-  const handleSelectedBoleto = (boleto: BoletoBancario | undefined) => {
+  
+  //Retorno ao o boleto bancário
+  const handleSelectedBoletoBancario = (boleto: BoletoBancario | undefined) => {
 
 
     if (boleto) {
-      if (boletoLancamento.fields.length === 0) {
         boletoLancamento.append({
-          nome: boleto.linhaDigitavel,
-          id: boleto.id
+          id: boleto.id,
+          dataEmissao: boleto.dataBoleto,
+          dataVencimento: boleto.dataVencimento,
+          linhaDigitavel: boleto.linhaDigitavel,
+          valorLancamento: boleto.valor,
         });
-      }
-
-      lancamentoMethods.setValue('boletoBancarioId', boleto.id,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('valorOriginal', boleto.valor,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('dataVencimento', boleto.dataVencimento,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      let juros = handlerCalculaJurosMulta(boleto.valor, new Date(boleto.dataVencimento), "J");
-      let multa = handlerCalculaJurosMulta(boleto.valor, new Date(boleto.dataVencimento), "M");
-      //lancamentoMethods.setValue('juros', handlerCalculaJurosMulta(boleto.valor, new Date(moment.utc(boleto.dataVencimento).format("YYYY-MM-DD")), "J"),
-      lancamentoMethods.setValue('juros', juros,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('multa', multa,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('valorLancamento', boleto.valor + juros + multa,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-
-    }
-    else {
-      lancamentoMethods.setValue('boletoBancarioId', 0,
-        {
-          shouldDirty: false,
-          shouldValidate: false
-        }
-      );
-      lancamentoMethods.setValue('valorOriginal', 0,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-
-      lancamentoMethods.setValue('juros', 0,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('multa', 0,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
-      lancamentoMethods.setValue('valorLancamento', 0,
-        {
-          shouldDirty: true,
-          shouldValidate: true
-        }
-      );
     }
 
+    setSelBoleto(false);
+  }
+
+  //Retorno ao o boleto bancário
+  const handleSelectedBoleto = (boleto: Boleto | undefined) => {
+
+    console.log(boleto);
+    if (boleto) {
+        boletoLancamento.append({
+          id: boleto.id,
+          dataEmissao: boleto.dataEmissao,
+          dataVencimento: boleto.dataVencimento,
+          linhaDigitavel: boleto.boletosBancarios ? boleto.boletosBancarios[0].linhaDigitavel : "0",
+          valorLancamento: boleto.valorOriginal,
+        });
+    }
 
     setSelBoleto(false);
   }
@@ -828,6 +823,22 @@ export default function DetalhesAcordo() {
     //onSubmitAcordoData(acordoMethods.getValues);
   }
 
+  const handlerVincularBoleto = () =>{
+    console.log(boletoLancamento);
+    if (boletoLancamento.fields.length > 0){
+      boletoLancamento.fields.map((boleto)=>{
+        console.log(boleto);
+        vincularBoleto.mutate({acordoId: id ? id : 0, boletoId: boleto.id})
+      });
+            toast({
+        title: 'Boletos vinculados com sucesso',
+        description: `Boleto vinculados com sucesso`
+      })
+
+    }
+    
+  }
+
   if (isLoading) return <PageLoader />
 
   return (
@@ -886,10 +897,10 @@ export default function DetalhesAcordo() {
                 <span>
                   Informação do Acordo
                 </span>
-                {(isAdmin ||
+                {((isAdmin ||
                   user?.permissions.includes("ALL") ||
                   user?.permissions.includes("UPDATE_ACORDO")
-                ) && (
+                ) && acordo?.status === BoletoStatus.PENDENTE) && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -1029,7 +1040,7 @@ export default function DetalhesAcordo() {
                                     <DialogHeader>
                                       <DialogTitle>Você tem certeza?</DialogTitle>
                                       <DialogDescription>
-                                        Isso excluir o lançamento da locação
+                                        Isso excluir o lançamento do acordo
                                       </DialogDescription>
                                     </DialogHeader>
                                     <DialogFooter>
@@ -1104,7 +1115,7 @@ export default function DetalhesAcordo() {
                             <div className="flex items-center">
                               {boletoLancamento.fields.map((field, index) => (
                                 <div className='flex justify-between items-center gap-2 mt-2 border-solid border-2 border-gray-250 rounded p-1'>
-                                  <Label >{field.nome}</Label>
+                                  <Label >{field.linhaDigitavel}</Label>
                                   <button disabled={!isEditing}
                                     className='border bg-zinc-200 hover:bg-zinc-400'
                                     type="button"
@@ -1139,14 +1150,14 @@ export default function DetalhesAcordo() {
                     {selBoleto && (
                       <div className='h-full border' style={{ color: "#034869" }}>
                         <div className="flex  justify-end">
-                          <Button onClick={() => { handleSelectedBoleto(undefined) }}
+                          <Button onClick={() => { handleSelectedBoletoBancario(undefined) }}
                             className='w-4 h-8 -top-5 -right-5 relative rounded-full bg-transparent text-black bg-zinc-200 hover:bg-zinc-400'>X</Button>
                         </div>
                         <div>
                           <h1 className='flex items-center justify-center font-bold'>Selecionar Boleto</h1>
                         </div>
                         <div className='mt-2 h-120'>
-                          <ListarBoletosBancarios limitView={1} exclude='' txtVinc='Selecionar' onSelectBoleto={handleSelectedBoleto} />
+                          <ListarBoletosBancarios limitView={1} exclude='' txtVinc='Selecionar' onSelectBoleto={handleSelectedBoletoBancario} />
                         </div>
                       </div>
                     )}
@@ -1267,188 +1278,190 @@ export default function DetalhesAcordo() {
 
           ) : (
             <p className="text-center text-muted-foreground">
-              Nenhum lançamento para essa locação nesse período.
+              Nenhum lançamento para esse acordo.
             </p>
           )}
         </TabsContent>
 
         {/* Boletos */}
         <TabsContent value="boletos" className="space-y-4">
-
-          {!selBoleto && (
-            <div className='mt-3'>
-              {(boletoLancamento.fields.length > 0) ? (
-                <>
-                  <Label className='text-base' >Boleto</Label>
-                  <div className="flex items-center">
-                    {boletoLancamento.fields.map((field, index) => (
-                      <div className='flex justify-between items-center gap-2 mt-2 border-solid border-2 border-gray-250 rounded p-1'>
-                        <Label >{field.nome}</Label>
-                        <button disabled={!isEditing}
-                          className='border bg-zinc-200 hover:bg-zinc-400'
-                          type="button"
-                          onClick={() => {
-                            lancamentoMethods.setValue('boletoBancarioId', 0, { shouldDirty: false, shouldValidate: false });
-                            boletoLancamento.remove(index);
-                          }}
-                        >
-
-                          <X className='px-1'></X>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-
-                ((isAdmin ||
-                  user?.permissions.includes("ALL") ||
-                  user?.permissions.includes("CREATE_LANCAMENTO_ACORDO")
-                ) && isEditing) && (
-                  < div className="flex items-center">
-                    <Button type='button'
-                      className="hover:bg-[#a9d9ef] hover:cursor-pointer bg-[#034869] hover:text-[#034869] text-white h-5"
-                      onClick={() => {
-                        handlerSelBoleto()
-                      }}
-                    >Selecionar boletos</Button>
-                  </div>
-                )
-              )}
-            </div>
-          )}
-          {(!selBoleto && !!acordoMethods?.formState?.errors?.imovelId?.message) && (
-            acordoMethods.formState?.errors?.imovelId?.message && <p style={{ color: '#ed535d', fontSize: '0.8rem' }}>* {acordoMethods.formState?.errors?.imovelId?.message}</p>
-          )}
-          {/*Seleção de boletos */}
-          {selBoleto && (
-            <div className='h-full border' style={{ color: "#034869" }}>
-              <div className="flex  justify-end">
-                <Button onClick={() => { handleSelectedBoleto(undefined) }}
-                  className='w-4 h-8 -top-5 -right-5 relative rounded-full bg-transparent text-black bg-zinc-200 hover:bg-zinc-400'>X</Button>
+          {((isAdmin ||
+            user?.permissions.includes("ALL") ||
+            user?.permissions.includes("CREATE_LANCAMENTO_ACORDO")
+          ) && isEditing) && (
+              <div className='grid grid-cols-6'>
+                <Button size={'sm'}
+                  type='button'
+                  className="hover:bg-[#a9d9ef] hover:cursor-pointer bg-[#034869] hover:text-[#034869] text-white mb-3 col-start-6 col-end-6"
+                  onClick={handlerNewBoletos}
+                >
+                  <Plus className="mr-2 h-4 w-4" /> Boletos
+                </Button>
               </div>
-              <div>
-                <h1 className='flex items-center justify-center font-bold'>Selecionar Boleto</h1>
-              </div>
-              <div className='mt-2 h-120'>
-                <ListarBoletosBancarios limitView={1} exclude='' txtVinc='Selecionar' onSelectBoleto={handleSelectedBoleto} />
-              </div>
-            </div>
-          )}
-
-          {(!selBoleto && (
-          (acordo?.lancamentos && acordo?.lancamentos.length > 0) ? (
+            )}
+          {(acordo?.boletos && acordo?.boletos.length > 0) ? (
+            //(lancamentoAcordoAlt && lancamentoAcordoAlt.fields.length > 0) ? (
             <div className=''>
+
               <div className='rounded-md border'>
-                <div className='grid grid-cols-9 m-2 font-[Poppins-bold]' >
-                  <Label className={!isMobile ? 'border-b pb-5' : 'border-b pb-5 col-span-2'} style={{ 'fontSize': '0.7rem' }}>Descrição</Label>
+                <div className='grid grid-cols-7 m-2 font-[Poppins-bold]' >
+                  <Label className={!isMobile ? 'border-b pb-5 col-span-2' : 'border-b pb-5 col-span-2'} style={{ 'fontSize': '0.7rem' }}>Linha Digitável</Label>
                   {!isMobile ? (<Label className='border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Emissão</Label>) : (<></>)}
                   <Label className='border-b  pb-5' style={{ 'fontSize': '0.7rem' }}>Vencimento</Label>
                   <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Valor</Label>
-                  <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Juros</Label>
-                  <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Multa</Label>
-                  <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Desconto</Label>
-                  <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Valor a Pagar</Label>
+                  <Label className='flex justify-end border-b pb-5' style={{ 'fontSize': '0.7rem' }}>Situação</Label>
                   <Label className='border-b pb-5' style={{ 'fontSize': '0.7rem' }}></Label>
                 </div>
 
-                <div className='grid grid-cols-9 m-2' >
-                  {acordo?.lancamentos.map((lancamento) => (
-                    <>
-                      <Label className={!isMobile ? 'flex items-center' : 'flex items-center col-span-2'} style={{ 'fontSize': '0.7rem' }}>{lancamento.descricao}</Label>
-                      {!isMobile ? (<Label className='flex items-center' style={{ 'fontSize': '0.7rem' }}>{moment.utc(lancamento.dataLancamento).format("DD/MM/YYYY")}</Label>) : (<></>)}
-                      {!isMobile ? (<Label className='flex items-center' style={{ 'fontSize': '0.7rem' }}>{moment.utc(lancamento.dataVencimento).format("DD/MM/YYYY")}</Label>) : (<></>)}
-                      <Label className='flex items-center justify-end' style={{ 'fontSize': '0.7rem' }}>{lancamento.valorOriginal.toLocaleString('pt-BR')}</Label>
-                      <Label className='flex items-center justify-end' style={{ 'fontSize': '0.7rem' }}>{lancamento.juros ? lancamento.juros.toLocaleString('pt-BR') : 0}</Label>
-                      <Label className='flex items-center justify-end' style={{ 'fontSize': '0.7rem' }}>{lancamento.multa ? lancamento.multa.toLocaleString('pt-BR') : 0}</Label>
-                      <Label className='flex items-center justify-end' style={{ 'fontSize': '0.7rem' }}>{lancamento.desconto ? lancamento.desconto.toLocaleString('pt-BR') : 0}</Label>
-                      <Label className='flex justify-end items-center' style={{ 'fontSize': '0.7rem' }}>{
-                        (lancamento.valorOriginal +
-                          (lancamento.juros ? lancamento.juros : 0) +
-                          (lancamento.multa ? lancamento.multa : 0) -
-                          (lancamento.desconto ? lancamento.desconto : 0)
-                        ).toLocaleString('pt-BR')
-                      }</Label>
-                      <div className='flex justify-center'>
-                        {(isAdmin ||
-                          user?.permissions.includes("ALL") ||
-                          user?.permissions.includes("UPDATE_LOCACAO_LANCAMENTO")
-                        ) && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleEditLancamento(lancamento);
-                                  //setSelectedTipo(tipo)
-                                  //setIsEditDialogOpen(true)
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
+                <div className='grid grid-cols-7 m-2' >
+                  {//lancamentoAcordoAlt.fields.map((lancamento) => (
+                    acordo.boletos.map((boleto) => (
 
-                              <Dialog
-                                open={isExcDialogOpen}
-                                onOpenChange={(value) => {
-                                  setIsExcDialogOpen(value)
-                                }}>
-                                <DialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" onClick={(e) => {
-                                    e.stopPropagation()
-                                    //setSelectedTipo(tipo)
-                                  }
-                                  } title='Excluir Lançamento'>
-                                    <Trash2 className="h-4 w-4" />
+                      <>
+                        <Label className={!isMobile ? 'flex items-center col-span-2 mt-2' : 'flex items-center col-span-2 mt-2'} style={{ 'fontSize': '0.7rem' }}>{boleto.boletosBancarios ? boleto.boletosBancarios[0].linhaDigitavel : "Sem Dados"}</Label>
+                        {!isMobile ? (<Label className='flex items-center mt-2' style={{ 'fontSize': '0.7rem' }}>{moment.utc(boleto.dataEmissao).format("DD/MM/YYYY")}</Label>) : (<></>)}
+                        {!isMobile ? (<Label className='flex items-center mt-2' style={{ 'fontSize': '0.7rem' }}>{moment.utc(boleto.dataVencimento).format("DD/MM/YYYY")}</Label>) : (<></>)}
+                        <Label className='flex items-center justify-end mt-2' style={{ 'fontSize': '0.7rem' }}>{boleto.valorOriginal.toLocaleString('pt-BR')}</Label>
+                        <Label className='flex items-center justify-end mt-2' style={{ 'fontSize': '0.7rem' }}>{boleto.boletosBancarios ? boleto.boletosBancarios[0].status : "PENDENTE"}</Label>
+                        <div className='flex justify-center mt-2'>
+                          {((isAdmin ||
+                            user?.permissions.includes("ALL") ||
+                            user?.permissions.includes("UPDATE_LOCACAO_LANCAMENTO")
+                          ) && (acordo?.status === BoletoStatus.PENDENTE) && isEditing) && (
+                              <>
 
-                                  </Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                  <DialogHeader>
-                                    <DialogTitle>Você tem certeza?</DialogTitle>
-                                    <DialogDescription>
-                                      Isso excluir o lançamento da locação
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  <DialogFooter>
-                                    <Button onClick={() => { setIsExcDialogOpen(false) }}>Cancelar</Button>
-                                    <Button onClick={() => { handleDeleteLancamento(lancamento.id ? lancamento.id : 0) }}>
-                                      Sim, excluir o lançamento.
+                                <Dialog
+                                  open={isExcDialogOpen}
+                                  onOpenChange={(value) => {
+                                    setIsExcDialogOpen(value)
+                                  }}>
+                                  <DialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" onClick={(e) => {
+                                      e.stopPropagation()
+                                      //setSelectedTipo(tipo)
+                                    }
+                                    } title='Excluir Boleto'>
+                                      <Trash2 className="h-4 w-4" />
+
                                     </Button>
-                                  </DialogFooter>
-                                </DialogContent>
-                              </Dialog>
-                            </>
-                          )}
-                        {(acordo?.status === BoletoStatus.CONFIRMADO) && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleEditLancamento(lancamento);
-                                //setSelectedTipo(tipo)
-                                //setIsEditDialogOpen(true)
-                              }}
-                            >
-                              <Info className="h-4 w-4" />
-                            </Button>
-
-                          </>
-                        )}
-                      </div>
-                    </>
-                  ))}
+                                  </DialogTrigger>
+                                  <DialogContent>
+                                    <DialogHeader>
+                                      <DialogTitle>Você tem certeza?</DialogTitle>
+                                      <DialogDescription>
+                                        Isso excluir o boleto do acordo
+                                      </DialogDescription>
+                                    </DialogHeader>
+                                    <DialogFooter>
+                                      <Button onClick={() => { setIsExcDialogOpen(false) }}>Cancelar</Button>
+                                      <Button onClick={() => { handleDesvincularBoleto(acordo.id, boleto.id); }}>
+                                        Sim, excluir o lançamento.
+                                      </Button>
+                                    </DialogFooter>
+                                  </DialogContent>
+                                </Dialog>
+                              </>
+                            )}
+                        </div>
+                      </>
+                    ))}
                 </div>
               </div>
             </div>
 
           ) : (
             <p className="text-center text-muted-foreground">
-              Nenhum lançamento para essa locação nesse período.
+              Nenhum bolerto para esse acordo.
             </p>
-          )))}
+          )}
+          {/*Tela de boletos */}
+          <Dialog
+            open={isBoletoDialogOpen}
+            onOpenChange={(value) => {
+              setIsBoletoDialogOpen(value)
+              if (!value) {
+                setTitulo("Vincular boleto");
+                //lancamentoMethods.reset(defaultValues);
+              }
+            }}
+          >
+            <DialogContent onInteractOutside={(e) => e.preventDefault()}>
+              <DialogHeader>
+                <DialogTitle>{titulo}</DialogTitle>
+                {!selBoleto && (
+                  <DialogDescription>{titulo.includes('novo') ? 'Selecione os boletos desejados.' : ''}</DialogDescription>
+                )}
+              </DialogHeader>
+              <form>
+                {!selBoleto && (
+                  <div className='mt-3'>
+                    {(boletoLancamento.fields.length > 0) && (
+                      <>
+                        <Label className='text-base' >Boleto</Label>
+                        <div className="grid grid-cols-1">
+                          {boletoLancamento.fields.map((field, index) => (
+                            <div className='flex justify-between items-center gap-2 mt-2 border-solid border-2 border-gray-250 rounded p-1'>
+                              <Label >{field.linhaDigitavel}</Label>
+                              <button disabled={!isEditing}
+                                className='border bg-zinc-200 hover:bg-zinc-400'
+                                type="button"
+                                onClick={() => {
+                                  lancamentoMethods.setValue('boletoBancarioId', 0, { shouldDirty: false, shouldValidate: false });
+                                  boletoLancamento.remove(index);
+                                }}
+                              >
+
+                                <X className='px-1'></X>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <div className="flex items-center">
+                      <Button type='button'
+                        className="hover:bg-[#a9d9ef] hover:cursor-pointer bg-[#034869] hover:text-[#034869] text-white h-5"
+                        onClick={() => {
+                          handlerSelBoleto()
+                        }}
+                      >Selecionar boletos</Button>
+                    </div>
+                  </div>
+                )}
+                {(!selBoleto && !!acordoMethods?.formState?.errors?.imovelId?.message) && (
+                  acordoMethods.formState?.errors?.imovelId?.message && <p style={{ color: '#ed535d', fontSize: '0.8rem' }}>* {acordoMethods.formState?.errors?.imovelId?.message}</p>
+                )}
+                {/*Seleção de boletos */}
+                {selBoleto && (
+                  <div className='h-full border' style={{ color: "#034869" }}>
+                    <div className="flex  justify-end">
+                      <Button onClick={() => { handleSelectedBoleto(undefined) }}
+                        className='w-4 h-8 -top-5 -right-5 relative rounded-full bg-transparent text-black bg-zinc-200 hover:bg-zinc-400'>X</Button>
+                    </div>
+                    <div>
+                      <h1 className='flex items-center justify-center font-bold'>Selecionar Boleto</h1>
+                    </div>
+                    <div className='mt-2 h-120'>
+                      <ListarPagamentos limitView={1} exclude='' txtVinc='Selecionar' onSelectBoleto={handleSelectedBoleto} />
+                    </div>
+                  </div>
+                )}
+
+                {!selBoleto && (
+                  <div>
+                    <DialogFooter className='mt-2'>
+                      {(isEditing || titulo.includes('novo')) && (
+                        <Button size={"sm"} type='button'
+                        onClick={handlerVincularBoleto}
+                          className="hover:bg-[#a9d9ef] hover:cursor-pointer bg-[#034869] hover:text-[#034869] text-white">
+                          Confirmar Boletos</Button>
+                      )}
+                    </DialogFooter>
+                  </div>
+                )}
+              </form>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
       </Tabs>
     </div >

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 export const lancamentoAcordoSchema = z.object({
   id: z.number().optional(),
-  descricao: z.string(),  
+  descricao: z.string(),
   valorOriginal: z.coerce.number().min(1, 'Valor do lançamento é obrigatório'),
   juros: z.coerce.number().optional(),
   multa: z.coerce.number().optional(),
@@ -23,12 +23,21 @@ export const lancamentoAcordoSchema = z.object({
   }).optional(),
   boleto: z.array(
     z.object(
-      {
-        nome: z.string(),
+      {        
         id: z.number(),
+        dataEmissao: z.string().transform((val) => {
+          const data: string = val;
+          return moment(data.substring(0, 10)).format("YYYY-MM-DD");
+        }),
+        dataVencimento: z.string().transform((val) => {
+          const data: string = val;
+          return moment(data.substring(0, 10)).format("YYYY-MM-DD");
+        }),
+        linhaDigitavel: z.string(),
+        valorLancamento: z.coerce.number().optional(),
       }
     )
-  ).optional(),    
+  ).optional(),
   boletoBancarioId: z.coerce.number().optional(),
   acordoId: z.coerce.number().optional(),
 });
@@ -37,13 +46,13 @@ export const lancamentoAcordoSchema = z.object({
 export const acordoSchema = z.object({
   id: z.number().optional(),
   observacao: z.string().optional(),
-  valorOriginal: z.coerce.number({message:'Valor do Original é obrigatório'}),
+  valorOriginal: z.coerce.number({ message: 'Valor do Original é obrigatório' }),
   juros: z.coerce.number().optional(),
   multa: z.coerce.number().optional(),
   desconto: z.coerce.number().optional(),
   valorLiquido: z.coerce.number().optional(),
-  qtdParcelas: z.coerce.number({message:'Quantidade de parcelas é obrigatório'}).min(1, 'Quantidade de parcelas dever ser maior que 0 - zero.'),
-  valorParcela: z.coerce.number({message:'Valor das parcelas é obrigatório'}).min(1, 'Valor da parcela dever ser maior que 0 - zero.'),
+  qtdParcelas: z.coerce.number({ message: 'Quantidade de parcelas é obrigatório' }).min(1, 'Quantidade de parcelas dever ser maior que 0 - zero.'),
+  valorParcela: z.coerce.number({ message: 'Valor das parcelas é obrigatório' }).min(1, 'Valor da parcela dever ser maior que 0 - zero.'),
   tipoGeracaoBoleto: z.string(),
 
 
@@ -55,7 +64,7 @@ export const acordoSchema = z.object({
     const data: string = val;
     return moment.utc(data.substring(0, 10)).format("YYYY-MM-DD");
   }),
-  
+
   status: z.enum(Object.values(BoletoStatus) as [string, ...string[]]),
   pessoaId: z.coerce.number(),
   locacaoId: z.coerce.number().optional(),
@@ -89,7 +98,7 @@ export const acordoSchema = z.object({
     z.object(
       {
         nome: z.string(),
-        id: z.number(),        
+        id: z.number(),
       }
     )
   ),
@@ -110,9 +119,9 @@ export const acordoSchema = z.object({
         id: z.number(),
       }
     )
-  ).optional(),  
+  ).optional(),
   lancamentos: z.array(lancamentoAcordoSchema),
-  lancamentostoDeleteIds: z.array(z.number()).optional(),  
+  lancamentostoDeleteIds: z.array(z.number()).optional(),
   empresaId: z.coerce.number().min(1, 'Empresa é obrigatória'),
 });
 

@@ -101,9 +101,15 @@ export const CriarAcordo = () => {
         if (data?.juros) {
             form.append('juros', data.juros.toString());
         }
+        else{
+            form.append('juros', "0");
+        }
 
         if (data?.multa) {
             form.append('multa', data.multa.toString());
+        }
+        else{
+            form.append('multa', "0");
         }
 
         if (data?.desconto) {

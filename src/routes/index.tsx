@@ -414,12 +414,12 @@ export const RoutesComponent = () => {
             }
           />
 
-          {/* Previsdão de cobrança */}
+          {/* Previsão de cobrança */}
           <Route
             path={ROUTE.PAGAMENTOS}
             element={
               <ProtectedRoute permission="VIEW_PAGAMENTOS">
-                <ListarPagamentos exclude='' limitView={3} />
+                <ListarPagamentos exclude='' limitView={3} txtVinc='' onSelectBoleto={undefined}/>
               </ProtectedRoute>
             }
           />

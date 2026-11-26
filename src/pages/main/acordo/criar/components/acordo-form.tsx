@@ -195,9 +195,9 @@ export const AcordoFormContent = ({
   const handlerSelBoleto = () => {
 
     glb_params.updOrigin_url("acordos");
-    if (boletoLancamento.fields.length > 0) {
+    /*if (boletoLancamento.fields.length > 0) {
       boletoLancamento.remove(0);
-    }
+    }*/
     setSelBoleto(true);
   }
 
@@ -230,8 +230,11 @@ export const AcordoFormContent = ({
     if (boleto) {
       if (boletoLancamento.fields.length === 0) {
         boletoLancamento.append({
-          nome: boleto.linhaDigitavel,
-          id: boleto.id
+          linhaDigitavel: boleto.linhaDigitavel,
+          id: boleto.id,
+          dataEmissao: boleto.dataBoleto,
+          dataVencimento: boleto.dataVencimento,
+          valorLancamento: boleto.valor
         });
       }
 
@@ -390,7 +393,7 @@ export const AcordoFormContent = ({
         acordoLocacao.append({
           nome: getEnderecoFormatado(locacao.imovel?.endereco),
           id: locacao.id,
-          locatarioId: locacao.locatarios ? locacao.locatarios[0].id : 0,
+          locatarioId: locacao.locatarios ? locacao.locatarios[0].pessoaId : 0,
           imovelId: locacao.imovel ? locacao.imovel.id : 0,
         });
       }
@@ -916,7 +919,7 @@ export const AcordoFormContent = ({
                               <div className="flex items-center">
                                 {boletoLancamento.fields.map((field, index) => (
                                   <div className='flex justify-between items-center gap-2 mt-2 border-solid border-2 border-gray-250 rounded p-1'>
-                                    <Label >{field.nome}</Label>
+                                    <Label >{field.linhaDigitavel}</Label>
                                     <button disabled={disabled}
                                       className='border bg-zinc-200 hover:bg-zinc-400'
                                       type="button"
@@ -1165,7 +1168,7 @@ export const AcordoFormContent = ({
                                     </DialogHeader>
                                     <DialogFooter>
                                       <Button onClick={() => { setIsExcDialogOpen(false) }}>Cancelar</Button>
-                                      <Button onClick={() => { handleDeleteLancamento(lancamento.id) }}>
+                                      <Button onClick={() => { handleDeleteLancamento(lancamento.id || 0) }}>
                                         Sim, excluir o lançamento.
                                       </Button>
                                     </DialogFooter>
